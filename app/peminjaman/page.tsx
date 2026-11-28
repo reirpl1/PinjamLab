@@ -1,100 +1,78 @@
-import { supabasePublic } from "@/lib/supabase";
-import Link from "next/link";
+import { supabaseAdmin } from "@/lib/supabase";
+import { connection } from "next/server";
 
 export const instant = false;
 
-export default async function JadwalPublikPage() {
-  // Ambil hanya peminjaman yang berstatus 'disetujui'
-  // Perhatikan: Kolom 'peminjam' TIDAK kita select agar data pribadi aman!
-  const { data: jadwalList, error } = await supabasePublic
+export default async function JadwalPublik() {
+  await connection();
+
+  // Hanya ambil kolom yang aman untuk publik (tanpa kolom 'peminjam' atau data sensitif lainnya)
+  const { data: peminjamanList, error } = await supabaseAdmin
     .from("peminjaman")
-    .select(
-      `
-      id,
-      tanggal,
-      mulai,
-      selesai,
-      keperluan,
-      ruang (
-        nama,
-        lokasi,
-        jenis
-      )
-    `,
-    )
+    .select("id, ruang_id, tanggal, mulai, selesai, keperluan")
     .eq("status", "disetujui")
     .order("tanggal", { ascending: true });
 
+  const { data: ruangList } = await supabaseAdmin
+    .from("ruang")
+    .select("id, nama");
+
+  const ruangMap = new Map(ruangList?.map((r) => [r.id, r.nama]) || []);
+
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Jadwal Publik Peminjaman Ruangan
-          </h1>
-          <p className="text-sm text-slate-500">
-            Daftar seluruh kegiatan dan peminjaman ruangan yang telah disetujui.
-          </p>
-        </div>
-        <Link
-          href="/pinjam"
-          className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
-        >
-          + Ajukan Peminjaman
-        </Link>
-      </div>
+    <div className="mx-auto max-w-5xl p-6">
+      <h1 className="mb-2 text-2xl font-bold text-slate-950">
+        Jadwal Publik Peminjaman Ruang
+      </h1>
+      <p className="mb-6 text-sm text-slate-500">
+        Daftar seluruh jadwal peminjaman laboratorium dan ruang yang telah
+        disetujui.
+      </p>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Gagal memuat jadwal publik.
-        </div>
+        <p className="mb-4 text-red-500">
+          Gagal memuat jadwal: {error.message}
+        </p>
       )}
 
-      {jadwalList && jadwalList.length > 0 ? (
-        <div className="space-y-4">
-          {jadwalList.map((item: any) => (
-            <div
-              key={item.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                  <span className="inline-block rounded-md bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800 mb-1">
-                    Disetujui
-                  </span>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {item.ruang?.nama ?? "Ruangan"}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    📍 {item.ruang?.lokasi}
-                  </p>
-                </div>
-
-                <div className="text-right sm:text-right">
-                  <p className="text-xs font-semibold text-slate-700">
-                    📅 {item.tanggal}
-                  </p>
-                  <p className="text-xs font-medium text-slate-600">
-                    ⏰ {item.mulai} - {item.selesai} WIB
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-600">
-                  <span className="font-semibold text-slate-700">
-                    Keperluan:
-                  </span>{" "}
-                  {item.keperluan}
-                </p>
-              </div>
-            </div>
-          ))}
+      {!peminjamanList || peminjamanList.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-slate-500 shadow-sm">
+          Belum ada jadwal peminjaman yang disetujui.
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-xs text-slate-500">
-          Belum ada jadwal peminjaman ruangan yang disetujui saat ini.
-        </div>
+        <>
+          <p className="mb-4 text-sm text-slate-500">
+            {peminjamanList.length} jadwal ditemukan
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {peminjamanList.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-blue-300 hover:shadow-md"
+              >
+                <div>
+                  <span className="mb-3 inline-block rounded bg-green-100 px-2 py-0.5 text-xs font-semibold uppercase text-green-700">
+                    Disetujui
+                  </span>
+                  <h2 className="mb-2 text-lg font-bold text-slate-900">
+                    {ruangMap.get(item.ruang_id) ?? "Ruangan tidak diketahui"}
+                  </h2>
+                  <div className="mb-4 space-y-1.5 text-sm text-slate-600">
+                    <p>
+                      <strong>Tanggal:</strong> {item.tanggal}
+                    </p>
+                    <p>
+                      <strong>Waktu:</strong> {item.mulai} - {item.selesai}
+                    </p>
+                    <p>
+                      <strong>Keperluan:</strong> {item.keperluan}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
