@@ -1,12 +1,15 @@
 import { supabasePublic, supabaseAdmin } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
 import DaftarPermohonan from "@/components/DaftarPermohonan";
+import { logoutAdmin } from "@/app/admin/actions";
+import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 
 export const instant = false;
 
 export default async function AdminPanel() {
-  // Mengambil seluruh data permohonan dari Supabase
+  await requireAdmin();
+
   const { data: permohonanList, error } = await supabaseAdmin
     .from("peminjaman")
     .select("*, ruang(nama)")
@@ -20,9 +23,10 @@ export default async function AdminPanel() {
     );
   }
 
-  // Server Action untuk menyetujui atau menolak permohonan
   async function updateStatus(formData: FormData) {
     "use server";
+
+    await requireAdmin();
 
     const id = formData.get("id");
     const status = formData.get("status");
@@ -48,6 +52,11 @@ export default async function AdminPanel() {
       .eq("status", "menunggu");
 
     if (error) {
+      if (error.code === "23P01") {
+        throw new Error(
+          "Gagal menyetujui: Jadwal ini bentrok dengan peminjaman lain yang sudah disetujui!",
+        );
+      }
       throw new Error("Gagal memperbarui status: " + error.message);
     }
 
@@ -58,6 +67,21 @@ export default async function AdminPanel() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6">
+      <div className="mb-5 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-slate-800">
+          Panel Admin PinjamLab
+        </h1>
+
+        <form action={logoutAdmin}>
+          <button
+            type="submit"
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+          >
+            Keluar
+          </button>
+        </form>
+      </div>
+
       <DaftarPermohonan
         data={permohonanList ?? []}
         updateStatus={updateStatus}

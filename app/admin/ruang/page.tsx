@@ -56,12 +56,27 @@ async function hapusRuang(formData: FormData) {
   "use server";
   const id = formData.get("id");
 
+  // mengecek ruangan apakah pernah digunakan dalam tabel peminjaman
+  const { count, error: countError } = await supabaseAdmin
+    .from("peminjaman")
+    .select("*", { count: "exact", head: true })
+    .eq("ruang_id", id);
+
+  if (countError) {
+    throw new Error("Gagal memeriksa riwayat peminjaman ruangan.");
+  }
+
+  // jika ruangan pernah dipinjam (count > 0), tolak penghapusan dengan pesan ramah
+  if (count && count > 0) {
+    throw new Error(
+      "Mohon maaf, ruangan ini tidak dapat dihapus karena pernah tercatat dalam riwayat peminjaman.",
+    );
+  }
+
   const { error } = await supabaseAdmin.from("ruang").delete().eq("id", id);
 
   if (error) {
-    throw new Error(
-      "Gagal menghapus ruangan. Pastikan tidak ada riwayat peminjaman terkait.",
-    );
+    throw new Error("Gagal menghapus ruangan: " + error.message);
   }
 
   revalidatePath("/admin/ruang");
