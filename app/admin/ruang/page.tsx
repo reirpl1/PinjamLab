@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 
 export const instant = false;
@@ -13,7 +14,11 @@ async function tambahRuang(formData: FormData) {
   const lokasi = formData.get("lokasi") as string;
 
   if (!nama || !jenis || !kapasitas || !lokasi) {
-    throw new Error("Semua field wajib diisi untuk menambah ruangan.");
+    redirect(
+      `/admin/ruang?error=${encodeURIComponent(
+        "Semua field wajib diisi untuk menambah ruangan.",
+      )}`,
+    );
   }
 
   const { error } = await supabaseAdmin.from("ruang").insert([
@@ -27,7 +32,11 @@ async function tambahRuang(formData: FormData) {
   ]);
 
   if (error) {
-    throw new Error("Gagal menambah ruangan: " + error.message);
+    redirect(
+      `/admin/ruang?error=${encodeURIComponent(
+        "Gagal menambah ruangan: " + error.message,
+      )}`,
+    );
   }
 
   revalidatePath("/admin/ruang");
@@ -45,7 +54,11 @@ async function toggleAktif(formData: FormData) {
     .eq("id", id);
 
   if (error) {
-    throw new Error("Gagal memperbarui status ruangan: " + error.message);
+    redirect(
+      `/admin/ruang?error=${encodeURIComponent(
+        "Gagal memperbarui status ruangan: " + error.message,
+      )}`,
+    );
   }
 
   revalidatePath("/admin/ruang");
@@ -63,27 +76,43 @@ async function hapusRuang(formData: FormData) {
     .eq("ruang_id", id);
 
   if (countError) {
-    throw new Error("Gagal memeriksa riwayat peminjaman ruangan.");
+    redirect(
+      `/admin/ruang?error=${encodeURIComponent(
+        "Gagal memeriksa riwayat peminjaman ruangan.",
+      )}`,
+    );
   }
 
-  // jika ruangan pernah dipinjam (count > 0), tolak penghapusan dengan pesan ramah
   if (count && count > 0) {
-    throw new Error(
-      "Mohon maaf, ruangan ini tidak dapat dihapus karena pernah tercatat dalam riwayat peminjaman.",
+    redirect(
+      `/admin/ruang?error=${encodeURIComponent(
+        "Mohon maaf, ruangan ini tidak dapat dihapus karena pernah tercatat dalam riwayat peminjaman.",
+      )}`,
     );
   }
 
   const { error } = await supabaseAdmin.from("ruang").delete().eq("id", id);
 
   if (error) {
-    throw new Error("Gagal menghapus ruangan: " + error.message);
+    redirect(
+      `/admin/ruang?error=${encodeURIComponent(
+        "Gagal menghapus ruangan: " + error.message,
+      )}`,
+    );
   }
 
   revalidatePath("/admin/ruang");
   revalidatePath("/ruang");
 }
 
-export default async function AdminRuangPage() {
+export default async function AdminRuangPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const resolvedParams = await searchParams;
+  const errorMessage = resolvedParams?.error;
+
   // Ambil seluruh data ruangan dari database
   const { data: ruangList, error } = await supabaseAdmin
     .from("ruang")
@@ -110,6 +139,13 @@ export default async function AdminRuangPage() {
           Kembali ke Panel Permohonan
         </Link>
       </div>
+
+      {/* Kotak Peringatan/Galat */}
+      {errorMessage && (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm">
+          ⚠️ {decodeURIComponent(errorMessage)}
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">

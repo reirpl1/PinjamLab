@@ -1,14 +1,22 @@
 import { supabasePublic, supabaseAdmin } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
-import DaftarPermohonan from "@/components/DaftarPermohonan";
 import { logoutAdmin } from "@/app/admin/actions";
 import { requireAdmin } from "@/lib/admin-auth";
+import { redirect } from "next/navigation";
 import Link from "next/link";
+import DaftarPermohonan from "@/components/DaftarPermohonan";
 
 export const instant = false;
 
-export default async function AdminPanel() {
+export default async function AdminPanel({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   await requireAdmin();
+
+  const resolvedParams = await searchParams;
+  const errorMessage = resolvedParams?.error;
 
   const { data: permohonanList, error } = await supabaseAdmin
     .from("peminjaman")
@@ -33,13 +41,19 @@ export default async function AdminPanel() {
     const alasan_tolak = formData.get("alasan_tolak");
 
     if (!id || !["disetujui", "ditolak"].includes(String(status))) {
-      throw new Error("Data permohonan tidak valid.");
+      redirect(
+        `/admin?error=${encodeURIComponent("Data permohonan tidak valid.")}`,
+      );
     }
 
     const alasan = typeof alasan_tolak === "string" ? alasan_tolak.trim() : "";
 
     if (status === "ditolak" && alasan.length < 5) {
-      throw new Error("Penolakan wajib disertai alasan minimal 5 karakter.");
+      redirect(
+        `/admin?error=${encodeURIComponent(
+          "Penolakan wajib disertai alasan minimal 5 karakter.",
+        )}`,
+      );
     }
 
     const { error } = await supabaseAdmin
@@ -53,11 +67,15 @@ export default async function AdminPanel() {
 
     if (error) {
       if (error.code === "23P01") {
-        throw new Error(
-          "Gagal menyetujui: Jadwal ini bentrok dengan peminjaman lain yang sudah disetujui!",
+        redirect(
+          `/admin?error=${encodeURIComponent(
+            "Gagal menyetujui: Jadwal ini bentrok dengan peminjaman lain yang sudah disetujui!",
+          )}`,
         );
       }
-      throw new Error("Gagal memperbarui status: " + error.message);
+      redirect(
+        `/admin?error=${encodeURIComponent("Terjadi kesalahan: " + error.message)}`,
+      );
     }
 
     revalidatePath("/admin");
@@ -81,6 +99,12 @@ export default async function AdminPanel() {
           </button>
         </form>
       </div>
+
+      {errorMessage && (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm">
+          ⚠️ {decodeURIComponent(errorMessage)}
+        </div>
+      )}
 
       <DaftarPermohonan
         data={permohonanList ?? []}
