@@ -3,6 +3,18 @@ import { connection } from "next/server";
 
 export const instant = false;
 
+interface PeminjamanItem {
+  id: number;
+  ruang_id: number;
+  peminjam: string;
+  tanggal: string;
+  mulai: string;
+  selesai: string;
+  keperluan: string;
+  status: string;
+  alasan_tolak?: string | null;
+}
+
 export default async function CekStatusPage({
   searchParams,
 }: {
@@ -14,7 +26,7 @@ export default async function CekStatusPage({
   const keywordNama = resolveParams.nama?.trim() || "";
   const keywordId = resolveParams.id?.trim() || "";
 
-  let hasilPencarian: any[] = [];
+  let hasilPencarian: PeminjamanItem[] = [];
   let errorMsg = "";
 
   // Ambil data ruang untuk mapping nama ruangan
@@ -34,7 +46,7 @@ export default async function CekStatusPage({
     if (error) {
       errorMsg = error.message;
     } else {
-      hasilPencarian = data || [];
+      hasilPencarian = (data as PeminjamanItem[]) || [];
     }
   } else if (keywordNama || keywordId) {
     errorMsg =

@@ -1,9 +1,8 @@
-import { supabasePublic, supabaseAdmin } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
 import { logoutAdmin } from "@/app/admin/actions";
 import { requireAdmin } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import DaftarPermohonan from "@/components/DaftarPermohonan";
 
 export const instant = false;
