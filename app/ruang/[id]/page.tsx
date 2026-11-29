@@ -71,8 +71,7 @@ export default async function DetailRuangan({
           </div>
         </div>
 
-        {/* Tombol Ajukan Peminjaman di Bagian Tengah / Bawah Info */}
-        <div className="mt-6 flex justify-center border-t border-slate-100 pt-6">
+        <div className="mt-6 flex justify-center  border-t border-slate-100 pt-6">
           {ruang.aktif ? (
             <Link
               href={`/pinjam?ruang_id=${ruang.id}`}
@@ -139,4 +138,3 @@ export default async function DetailRuangan({
     </div>
   );
 }
- 

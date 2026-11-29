@@ -6,11 +6,28 @@ export const instant = false;
 export default async function FormPinjam({
   searchParams,
 }: {
-  searchParams: Promise<{ ruang_id?: string; error?: string }>;
+  searchParams: Promise<{
+    ruang_id?: string;
+    error?: string;
+    peminjam?: string;
+    keperluan?: string;
+    tanggal?: string;
+    mulai?: string;
+    selesai?: string;
+    jumlah_orang?: string;
+  }>;
 }) {
   const resolvedParams = await searchParams;
-  const selectedRuangId = resolvedParams?.ruang_id;
+  const selectedRuangId = resolvedParams?.ruang_id || "";
   const errorMessage = resolvedParams?.error;
+
+  // Ambil kembali nilai input sebelumnya agar tidak hilang saat terjadi error
+  const prevPeminjam = resolvedParams?.peminjam || "";
+  const prevKeperluan = resolvedParams?.keperluan || "";
+  const prevTanggal = resolvedParams?.tanggal || "";
+  const prevMulai = resolvedParams?.mulai || "";
+  const prevSelesai = resolvedParams?.selesai || "";
+  const prevJumlahOrang = resolvedParams?.jumlah_orang || "";
 
   const { data: ruangList, error: errorRuang } = await supabasePublic
     .from("ruang")
@@ -28,16 +45,19 @@ export default async function FormPinjam({
     const selesai = formData.get("selesai") as string;
     const jumlah_orang = Number(formData.get("jumlah_orang"));
 
+    // Fungsi pembantu untuk membungkus query parameter agar nilai form tetap terbawa saat redirect error
+    const getQueryString = (err: string) => {
+      return `?ruang_id=${encodeURIComponent(ruang_id)}&error=${encodeURIComponent(err)}&peminjam=${encodeURIComponent(peminjam)}&keperluan=${encodeURIComponent(keperluan)}&tanggal=${encodeURIComponent(tanggal)}&mulai=${encodeURIComponent(mulai)}&selesai=${encodeURIComponent(selesai)}&jumlah_orang=${encodeURIComponent(jumlah_orang)}`;
+    };
+
     // 1. Validasi Panjang Teks
     if (!peminjam || peminjam.length < 3 || peminjam.length > 40) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Nama peminjam wajib 3–40 karakter.")}`,
+        `/pinjam${getQueryString("Nama peminjam wajib 3–40 karakter.")}`,
       );
     }
     if (!keperluan || keperluan.length < 5 || keperluan.length > 120) {
-      redirect(
-        `/pinjam?error=${encodeURIComponent("Keperluan wajib 5–120 karakter.")}`,
-      );
+      redirect(`/pinjam${getQueryString("Keperluan wajib 5–120 karakter.")}`);
     }
 
     // 2. Validasi Tanggal (Bukan lampau, maks 60 hari, bukan Sabtu/Minggu)
@@ -49,30 +69,30 @@ export default async function FormPinjam({
 
     if (targetDate < today) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Tanggal peminjaman tidak boleh tanggal lampau.")}`,
+        `/pinjam${getQueryString("Tanggal peminjaman tidak boleh tanggal lampau.")}`,
       );
     }
     if (targetDate > maxDate) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Peminjaman maksimal dilakukan 60 hari ke depan.")}`,
+        `/pinjam${getQueryString("Peminjaman maksimal dilakukan 60 hari ke depan.")}`,
       );
     }
     const dayOfWeek = targetDate.getDay(); // 0 = Minggu, 6 = Sabtu
     if (dayOfWeek === 0 || dayOfWeek === 6) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Peminjaman tidak tersedia pada hari Sabtu dan Minggu.")}`,
+        `/pinjam${getQueryString("Peminjaman tidak tersedia pada hari Sabtu dan Minggu.")}`,
       );
     }
 
     // 3. Validasi Jam (07:00-17:00, selesai > mulai, durasi maks 3 jam)
     if (mulai < "07:00" || selesai > "17:00") {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Jam operasional peminjaman adalah pukul 07:00 - 17:00.")}`,
+        `/pinjam${getQueryString("Jam operasional peminjaman adalah pukul 07:00 - 17:00.")}`,
       );
     }
     if (selesai <= mulai) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Jam selesai harus lebih akhir dari jam mulai.")}`,
+        `/pinjam${getQueryString("Jam selesai harus lebih akhir dari jam mulai.")}`,
       );
     }
 
@@ -82,7 +102,7 @@ export default async function FormPinjam({
       jamSelesai * 60 + menitSelesai - (jamMulai * 60 + menitMulai);
     if (durasiMenit > 180) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Durasi peminjaman maksimal adalah 3 jam.")}`,
+        `/pinjam${getQueryString("Durasi peminjaman maksimal adalah 3 jam.")}`,
       );
     }
 
@@ -95,16 +115,16 @@ export default async function FormPinjam({
 
     if (!ruangData || !ruangData.aktif) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Ruangan tidak ditemukan atau sedang nonaktif.")}`,
+        `/pinjam${getQueryString("Ruangan tidak ditemukan atau sedang nonaktif.")}`,
       );
     }
     if (jumlah_orang < 1 || jumlah_orang > ruangData.kapasitas) {
       redirect(
-        `/pinjam?error=${encodeURIComponent(`Jumlah orang melebihi kapasitas ruangan (Maksimal ${ruangData.kapasitas} orang).`)}`,
+        `/pinjam${getQueryString(`Jumlah orang melebihi kapasitas ruangan (Maksimal ${ruangData.kapasitas} orang).`)}`,
       );
     }
 
-    // 5. Cek bentrok dengan jadwal yang SUDAH DISETUJUI (Jam menempel boleh: mulai < existing.selesai && selesai > existing.mulai)
+    // 5. Cek bentrok dengan jadwal yang SUDAH DISETUJUI
     const { data: bentrokList } = await supabaseAdmin
       .from("peminjaman")
       .select("id")
@@ -116,11 +136,11 @@ export default async function FormPinjam({
 
     if (bentrokList && bentrokList.length > 0) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Jadwal bertumpuk dengan peminjaman lain yang sudah disetujui di jam tersebut.")}`,
+        `/pinjam${getQueryString("Jadwal bertumpuk dengan peminjaman lain yang sudah disetujui di jam tersebut.")}`,
       );
     }
 
-    // 6. Simpan ke database (Status 'menunggu', boleh bertumpuk dengan sesama 'menunggu')
+    // 6. Simpan ke database (Status 'menunggu')
     const { data: insertedData, error } = await supabaseAdmin
       .from("peminjaman")
       .insert([
@@ -140,7 +160,7 @@ export default async function FormPinjam({
 
     if (error || !insertedData) {
       redirect(
-        `/pinjam?error=${encodeURIComponent("Gagal mengajukan peminjaman: " + (error?.message || "Error"))}`,
+        `/pinjam${getQueryString("Gagal mengajukan peminjaman: " + (error?.message || "Error"))}`,
       );
     }
 
@@ -157,8 +177,8 @@ export default async function FormPinjam({
       </p>
 
       {errorMessage && (
-        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 shadow-sm">
-          {decodeURIComponent(errorMessage)}
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm">
+          ⚠️ {decodeURIComponent(errorMessage)}
         </div>
       )}
 
@@ -175,7 +195,7 @@ export default async function FormPinjam({
             <select
               name="ruang_id"
               required
-              defaultValue={selectedRuangId || ""}
+              defaultValue={selectedRuangId}
               className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
             >
               <option value="" disabled>
@@ -199,6 +219,7 @@ export default async function FormPinjam({
               required
               minLength={3}
               maxLength={40}
+              defaultValue={prevPeminjam}
               className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
             />
           </div>
@@ -213,6 +234,7 @@ export default async function FormPinjam({
               minLength={5}
               maxLength={120}
               rows={3}
+              defaultValue={prevKeperluan}
               className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
             />
           </div>
@@ -225,6 +247,7 @@ export default async function FormPinjam({
               type="date"
               name="tanggal"
               required
+              defaultValue={prevTanggal}
               className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
             />
           </div>
@@ -238,6 +261,7 @@ export default async function FormPinjam({
                 type="time"
                 name="mulai"
                 required
+                defaultValue={prevMulai}
                 className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
               />
             </div>
@@ -249,6 +273,7 @@ export default async function FormPinjam({
                 type="time"
                 name="selesai"
                 required
+                defaultValue={prevSelesai}
                 className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
               />
             </div>
@@ -263,13 +288,14 @@ export default async function FormPinjam({
               name="jumlah_orang"
               min={1}
               required
+              defaultValue={prevJumlahOrang}
               className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+            className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition"
           >
             Ajukan Peminjaman
           </button>
