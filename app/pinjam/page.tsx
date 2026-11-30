@@ -1,5 +1,6 @@
 import { supabasePublic, supabaseAdmin } from "@/lib/supabase";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 
 export const instant = false;
 
@@ -9,6 +10,7 @@ export default async function FormPinjam({
   searchParams: Promise<{
     ruang_id?: string;
     error?: string;
+    successId?: string;
     peminjam?: string;
     keperluan?: string;
     tanggal?: string;
@@ -20,6 +22,7 @@ export default async function FormPinjam({
   const resolvedParams = await searchParams;
   const selectedRuangId = resolvedParams?.ruang_id || "";
   const errorMessage = resolvedParams?.error;
+  const successId = resolvedParams?.successId;
 
   // Ambil kembali nilai input sebelumnya agar tidak hilang saat terjadi error
   const prevPeminjam = resolvedParams?.peminjam || "";
@@ -45,7 +48,7 @@ export default async function FormPinjam({
     const selesai = formData.get("selesai") as string;
     const jumlah_orang = Number(formData.get("jumlah_orang"));
 
-    // Fungsi pembantu untuk membungkus query parameter agar nilai form tetap terbawa saat redirect error
+    // Fungsi pembantu untuk membungkus query parameter saat error
     const getQueryString = (err: string) => {
       return `?ruang_id=${encodeURIComponent(ruang_id)}&error=${encodeURIComponent(err)}&peminjam=${encodeURIComponent(peminjam)}&keperluan=${encodeURIComponent(keperluan)}&tanggal=${encodeURIComponent(tanggal)}&mulai=${encodeURIComponent(mulai)}&selesai=${encodeURIComponent(selesai)}&jumlah_orang=${encodeURIComponent(jumlah_orang)}`;
     };
@@ -164,7 +167,8 @@ export default async function FormPinjam({
       );
     }
 
-    redirect(`/cek?id=${insertedData.id}&nama=${encodeURIComponent(peminjam)}`);
+    // Berhasil: Redirect kembali ke halaman /pinjam dengan membawa parameter successId
+    redirect(`/pinjam?successId=${insertedData.id}`);
   }
 
   return (
@@ -175,6 +179,22 @@ export default async function FormPinjam({
       <p className="mb-6 text-sm text-slate-500">
         Hari kerja (Senin–Jumat), jam 07:00–17:00, durasi maksimal 3 jam.
       </p>
+
+      {/* Kotak Pesan Sukses */}
+      {successId && (
+        <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800 shadow-sm">
+          ✅ <strong>Pengajuan Berhasil!</strong> Pengajuan berhasil! ID
+          Peminjaman kamu:{" "}
+          <span className="font-bold underline">{successId}</span>. Simpan ID
+          ini untuk mengecek status di{" "}
+          <Link
+            href={`/cek?id=${successId}&nama=${encodeURIComponent(prevPeminjam)}`}
+            className="text-blue-600 underline font-semibold"
+          >
+            Halaman Cek Status
+          </Link>
+        </div>
+      )}
 
       {errorMessage && (
         <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm">
