@@ -12,10 +12,10 @@ export default function LoginPage() {
       redirect("/login?error=1");
     }
 
-    const correctPassword = process.env.ADMIN_PASSWORD;
+    const correctPassword = process.env.ADMIN_SECRET_KEY;
 
     if (!correctPassword) {
-      throw new Error("Konfigurasi ADMIN_PASSWORD belum disetel di server.");
+      throw new Error("Konfigurasi ADMIN_SECRET_KEY belum disetel di server.");
     }
 
     if (password !== correctPassword) {

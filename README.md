@@ -13,7 +13,7 @@ Ikuti langkah-langkah berikut untuk menjalankan proyek secara lokal:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
-   - `ADMIN_SECRET_KEY=AdminPinjamLab`
+   - `ADMIN_SECRET_KEY=AdminPinjamLab357`
 2. Jalankan instalasi dependensi:
    ```bash
    npm install
