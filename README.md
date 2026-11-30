@@ -2,7 +2,7 @@
 
 ## 1. Alamat Aplikasi & Vercel
 
-- **URL Deployment:** [https://pinjam-lab.vercel.app](https://pinjam-lab.vercel.app)
+- **URL Deployment:** [https://pinjamlab-rei.vercel.app/](https://pinjamlab-rei.vercel.app/)
 - **Repositori GitHub:** [https://github.com/reirpl1/PinjamLab](https://github.com/reirpl1/PinjamLab)
 
 ## 2. Cara Menjalankan Proyek di Laptop
