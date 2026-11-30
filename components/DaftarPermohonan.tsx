@@ -116,15 +116,6 @@ export default function DaftarPermohonan({ data, updateStatus }: Props) {
               Panel Kontrol Peminjaman Ruangan
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loadingLogout}
-            className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-          >
-            {loadingLogout ? "Keluar..." : "Keluar"}
-          </button>
         </header>
 
         {errorLogout && (
@@ -249,7 +240,7 @@ export default function DaftarPermohonan({ data, updateStatus }: Props) {
 
                       <p className="text-xs text-slate-500">
                         {formatTanggal(item.tanggal)} • {item.mulai.slice(0, 5)}{" "}
-                        - {item.selesai.slice(0, 5)}
+                        – {item.selesai.slice(0, 5)}
                       </p>
                     </div>
 
