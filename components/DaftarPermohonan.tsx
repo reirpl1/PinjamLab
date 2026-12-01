@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 
 type Permohonan = {
@@ -32,9 +31,6 @@ const filterStatus = [
 ];
 
 export default function DaftarPermohonan({ data, updateStatus }: Props) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-
   const [filter, setFilter] = useState("Semua");
   const [cari, setCari] = useState("");
   const [detailId, setDetailId] = useState<number | null>(null);
@@ -88,17 +84,15 @@ export default function DaftarPermohonan({ data, updateStatus }: Props) {
     formData.append("id", String(id));
     formData.append("status", statusVal);
 
-    startTransition(async () => {
-      try {
-        await updateStatus(formData);
-        setDetailId(null);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setActiveActionId(null);
-        setActiveActionType(null);
-      }
-    });
+    try {
+      await updateStatus(formData);
+      setDetailId(null);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setActiveActionId(null);
+      setActiveActionType(null);
+    }
   }
 
   return (

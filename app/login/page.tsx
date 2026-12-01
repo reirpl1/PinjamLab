@@ -1,9 +1,18 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { buatTokenAdmin } from "@/lib/admin-session";
 import TombolMasuk from "./tombol-masuk";
 
-export default function LoginPage() {
+// Komponen terpisah untuk menangani searchParams di dalam Suspense
+async function LoginFormContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const resolvedParams = await searchParams;
+  const hasError = resolvedParams?.error === "1";
+
   async function handleLogin(formData: FormData) {
     "use server";
 
@@ -39,8 +48,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="max-w-md mx-auto mt-12 p-6 border rounded-lg shadow bg-white">
-      <h1 className="text-2xl font-bold mb-4">Login Admin PinjamLab</h1>
+    <>
+      {hasError && (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          ⚠️ Kata sandi salah. Silakan coba lagi.
+        </div>
+      )}
 
       <form action={handleLogin} className="space-y-4">
         <div>
@@ -59,6 +72,28 @@ export default function LoginPage() {
 
         <TombolMasuk />
       </form>
+    </>
+  );
+}
+
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  return (
+    <div className="max-w-md mx-auto mt-12 p-6 border rounded-lg shadow bg-white">
+      <h1 className="text-2xl font-bold mb-4">Login Admin PinjamLab</h1>
+
+      <Suspense
+        fallback={
+          <div className="text-xs text-slate-400 py-4">
+            Memuat halaman login...
+          </div>
+        }
+      >
+        <LoginFormContent searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }
