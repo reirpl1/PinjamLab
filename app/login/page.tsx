@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { buatTokenAdmin } from "@/lib/admin-session";
+import TombolMasuk from "./tombol-masuk";
 
 export default function LoginPage() {
   async function handleLogin(formData: FormData) {
@@ -56,12 +57,7 @@ export default function LoginPage() {
           />
         </div>
 
-        <button
-          type="submit"
-          className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700"
-        >
-          Masuk
-        </button>
+        <TombolMasuk />
       </form>
     </div>
   );

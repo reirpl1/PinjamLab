@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
 
 type Permohonan = {
@@ -34,12 +33,15 @@ const filterStatus = [
 
 export default function DaftarPermohonan({ data, updateStatus }: Props) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
   const [filter, setFilter] = useState("Semua");
   const [cari, setCari] = useState("");
   const [detailId, setDetailId] = useState<number | null>(null);
-  const [loadingLogout, setLoadingLogout] = useState(false);
-  const [errorLogout, setErrorLogout] = useState("");
+
+  // State untuk melacak ID permohonan mana yang sedang diproses (loading)
+  const [activeActionId, setActiveActionId] = useState<number | null>(null);
+  const [activeActionType, setActiveActionType] = useState<string | null>(null);
 
   const jumlahMenunggu = data.filter(
     (item) => item.status === "menunggu",
@@ -73,56 +75,43 @@ export default function DaftarPermohonan({ data, updateStatus }: Props) {
     });
   }
 
-  async function handleLogout() {
-    setLoadingLogout(true);
-    setErrorLogout("");
+  async function handleUpdate(
+    e: React.FormEvent<HTMLFormElement>,
+    id: number,
+    statusVal: string,
+  ) {
+    e.preventDefault();
+    setActiveActionId(id);
+    setActiveActionType(statusVal);
 
-    try {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const formData = new FormData(e.currentTarget);
+    formData.append("id", String(id));
+    formData.append("status", statusVal);
 
-      if (!supabaseUrl || !supabaseAnonKey) {
-        throw new Error("Konfigurasi Supabase browser tidak ditemukan.");
+    startTransition(async () => {
+      try {
+        await updateStatus(formData);
+        setDetailId(null);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setActiveActionId(null);
+        setActiveActionType(null);
       }
-
-      const supabaseBrowser = createClient(supabaseUrl, supabaseAnonKey);
-      const { error } = await supabaseBrowser.auth.signOut();
-
-      if (error) {
-        throw error;
-      }
-
-      router.replace("/login");
-      router.refresh();
-    } catch (error) {
-      setErrorLogout(
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat logout.",
-      );
-      setLoadingLogout(false);
-    }
+    });
   }
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 sm:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex items-center justify-between rounded-xl bg-white px-6 py-4 shadow-xs border border-slate-200">
-          <div>
-            <h1 className="text-base font-bold text-slate-900">
-              PinjamLab Admin
-            </h1>
-            <p className="text-xs text-slate-500">
-              Panel Kontrol Peminjaman Ruangan
-            </p>
-          </div>
+        <header className="rounded-xl bg-white px-6 py-4 shadow-xs border border-slate-200">
+          <h1 className="text-base font-bold text-slate-900">
+            PinjamLab Admin
+          </h1>
+          <p className="text-xs text-slate-500">
+            Panel Kontrol Peminjaman Ruangan
+          </p>
         </header>
-
-        {errorLogout && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-xs text-red-700">
-            {errorLogout}
-          </div>
-        )}
 
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -336,23 +325,29 @@ export default function DaftarPermohonan({ data, updateStatus }: Props) {
 
                       {item.status === "menunggu" ? (
                         <div className="flex flex-col gap-2 pt-2 border-t border-slate-100 sm:flex-row sm:items-center">
-                          <form action={updateStatus}>
-                            <input type="hidden" name="id" value={item.id} />
+                          <form
+                            onSubmit={(e) =>
+                              handleUpdate(e, item.id, "disetujui")
+                            }
+                          >
                             <button
                               type="submit"
-                              name="status"
-                              value="disetujui"
-                              className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:w-auto"
+                              disabled={activeActionId === item.id}
+                              className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50 sm:w-auto"
                             >
-                              Setujui
+                              {activeActionId === item.id &&
+                              activeActionType === "disetujui"
+                                ? "Memproses..."
+                                : "Setujui"}
                             </button>
                           </form>
 
                           <form
-                            action={updateStatus}
+                            onSubmit={(e) =>
+                              handleUpdate(e, item.id, "ditolak")
+                            }
                             className="flex flex-1 gap-2"
                           >
-                            <input type="hidden" name="id" value={item.id} />
                             <input
                               type="text"
                               name="alasan_tolak"
@@ -363,11 +358,13 @@ export default function DaftarPermohonan({ data, updateStatus }: Props) {
                             />
                             <button
                               type="submit"
-                              name="status"
-                              value="ditolak"
-                              className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
+                              disabled={activeActionId === item.id}
+                              className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
                             >
-                              Tolak
+                              {activeActionId === item.id &&
+                              activeActionType === "ditolak"
+                                ? "Memproses..."
+                                : "Tolak"}
                             </button>
                           </form>
                         </div>
